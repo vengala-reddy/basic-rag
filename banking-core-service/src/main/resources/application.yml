@@ -18,9 +18,10 @@ spring:
                 format_sql: true
                 dialect: org.hibernate.dialect.PostgreSQLDialect
         open-in-view: false
-    redis:
-        host: localhost
-        port: 6379
+    data:
+        redis:
+            host: localhost
+            port: 6379
     kafka:
         bootstrap-servers: localhost:9092
 management:
