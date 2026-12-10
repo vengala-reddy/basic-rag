@@ -1,5 +1,7 @@
 package com.mreddy.payments.core.application;
 
+import org.springframework.context.ApplicationEventPublisher;
+import com.mreddy.payments.core.domain.event.PaymentCompletedEvent;
 import org.springframework.stereotype.Service;
 import java.util.List;
 
@@ -16,10 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class PaymentService implements PaymentUseCase{
     private final AccountRepository accounts;
     private final PaymentRepository payments;
+    private final ApplicationEventPublisher events;
 
-    public PaymentService(AccountRepository accounts, PaymentRepository payments) {
+    public PaymentService(AccountRepository accounts, PaymentRepository payments, ApplicationEventPublisher events) {
         this.accounts = accounts;
         this.payments = payments;
+        this.events = events;
     }
 
     @Override @Transactional
@@ -30,6 +34,7 @@ public class PaymentService implements PaymentUseCase{
         if (account.getBalance().compareTo(money.amount()) < 0) return new PaymentResult.Rejected("INSUFFICIENT_FUNDS");
         account.debit(money.amount());
         var saved = payments.save(new PaymentEntity(account, money.amount(), money.currency(), "COMPLETED"));
+        events.publishEvent(new PaymentCompletedEvent(saved.getId(), accountId, money.amount(), money.currency()));
         return new PaymentResult.Approved(saved.getId());
     }
 

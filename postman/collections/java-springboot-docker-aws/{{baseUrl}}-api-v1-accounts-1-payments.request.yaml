@@ -1,0 +1,19 @@
+$kind: http-request
+name: "{{baseUrl}}/api/v1/accounts/1/payments"
+description: ""
+url: "{{baseUrl}}/api/v1/accounts/1/payments"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"amount\": 25.00,\r
+
+    \    \"currency\": \"USD\"\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0uag}}"
+order: 6000

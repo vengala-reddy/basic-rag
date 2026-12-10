@@ -1,0 +1,6 @@
+$kind: http-request
+name: "{{idp}}/.well-known/openid-configuration"
+description: ""
+url: "{{idp}}/.well-known/openid-configuration"
+method: GET
+order: 1000

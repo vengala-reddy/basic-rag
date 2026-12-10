@@ -48,6 +48,16 @@ services:
       DEBUG: 1
     volumes:
       - localstack-data:/var/lib/localstack
+  
+  oauth2:
+    image: ghcr.io/navikt/mock-oauth2-server:8.0.1
+    hostname: localhost
+    ports: 
+      - "8090:8080"
+    environment:
+      - JSON_CONFIG_PATH=/config/oauth2-config.json
+    volumes:
+      - ./infra/oauth2/oauth2-config.json:/config/oauth2-config.json:ro
 
 volumes:
   pgdata:

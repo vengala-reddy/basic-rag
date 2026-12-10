@@ -1,0 +1,51 @@
+{
+    "interactiveLogin": false,
+    "httpServer": "NettyWrapper",
+    "tokenCallbacks": [
+        {
+            "issuerId": "payments",
+            "tokenExpiry": 3600,
+            "requestMappings": [
+                {
+                    "requestParam": "client_id",
+                    "match": "teller-app",
+                    "claims": {
+                        "sub": "teller-app",
+                        "aud": [
+                            "banking-core-service"
+                        ],
+                        "roles": [
+                            "TELLER"
+                        ]
+                    }
+                },
+                {
+                    "requestParam": "client_id",
+                    "match": "auditor-app",
+                    "claims": {
+                        "sub": "auditor-app",
+                        "aud": [
+                            "banking-core-service"
+                        ],
+                        "roles": [
+                            "AUDITOR"
+                        ]
+                    }
+                },
+                {
+                    "requestParam": "client_id",
+                    "match": "ops-app",
+                    "claims": {
+                        "sub": "ops-app",
+                        "aud": [
+                            "banking-core-service"
+                        ],
+                        "roles": [
+                            "OPS"
+                        ]
+                    }
+                }
+            ]
+        }
+    ]
+}

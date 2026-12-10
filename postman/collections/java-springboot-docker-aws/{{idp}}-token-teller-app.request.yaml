@@ -1,0 +1,12 @@
+$kind: http-request
+name: "{{idp}}/token-teller-app"
+description: ""
+url: "{{idp}}/token"
+method: POST
+body:
+  type: urlencoded
+  content:
+    grant_type: client_credentials
+    client_id: teller-app
+    client_secret: local-secret
+order: 2000

@@ -1,0 +1,12 @@
+$kind: http-request
+name: "{{idp}}/token-auditor-app"
+description: ""
+url: "{{idp}}/token"
+method: POST
+body:
+  type: urlencoded
+  content:
+    grant_type: client_credentials
+    client_secret: local-secret
+    client_id: auditor-app
+order: 3000

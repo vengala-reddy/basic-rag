@@ -1,0 +1,8 @@
+$kind: http-request
+name: "{{baseUrl}}/actuator/health"
+description: ""
+url: "{{baseUrl}}/actuator/health"
+method: GET
+auth:
+  type: bearer
+order: 5000

@@ -1,0 +1,10 @@
+$kind: http-request
+name: "{{baseUrl}}/api/v1/accounts/1"
+description: ""
+url: "{{baseUrl}}/api/v1/accounts/1"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0zld}}"
+order: 8000

@@ -1,0 +1,13 @@
+name: payments-local
+values:
+  - key: baseUrl
+    value: ''
+  - key: idp
+    value: ''
+  - key: tellerToken
+    value: ''
+  - key: auditorToken
+    value: ''
+  - key: opsToken
+    value: ''
+color: 120

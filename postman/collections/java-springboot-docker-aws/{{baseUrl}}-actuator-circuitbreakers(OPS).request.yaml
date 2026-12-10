@@ -1,0 +1,10 @@
+$kind: http-request
+name: "{{baseUrl}}/actuator/circuitbreakers(OPS)"
+description: ""
+url: "{{baseUrl}}/actuator/circuitbreakers"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_13mo}}"
+order: 9000
