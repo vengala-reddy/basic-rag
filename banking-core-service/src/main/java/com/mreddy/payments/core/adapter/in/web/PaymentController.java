@@ -3,6 +3,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import lombok.RequiredArgsConstructor;
 
 import java.math.BigDecimal;
 
@@ -32,13 +33,11 @@ import jakarta.validation.constraints.Size;
 @RequestMapping("/api/v1/accounts/{accountId}/payments")
 @Tag(name = "Payments")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+@RequiredArgsConstructor
 public class PaymentController {
     public record PaymentRequest(@NotNull @Positive BigDecimal amount, @NotBlank @Size(min = 3, max = 3) String currency) {}
 
     private final PaymentUseCase useCase;
-    public PaymentController(PaymentUseCase useCase) {
-        this.useCase = useCase;
-    }
 
     @PostMapping
     @PreAuthorize("hasRole('TELLER')")

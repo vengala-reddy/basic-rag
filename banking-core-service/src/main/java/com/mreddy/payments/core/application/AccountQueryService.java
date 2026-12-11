@@ -1,8 +1,9 @@
 package com.mreddy.payments.core.application;
 
 import org.springframework.stereotype.Service;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+
+import lombok.extern.slf4j.Slf4j;
 
 import com.mreddy.payments.core.domain.exception.AccountNotFoundException;
 import com.mreddy.payments.core.domain.model.AccountView;
@@ -11,16 +12,12 @@ import com.mreddy.payments.core.domain.port.out.AccountCachePort;
 import com.mreddy.payments.core.domain.port.out.persistence.AccountRepository;
 
 @Service
+@Slf4j
+@RequiredArgsConstructor
 public class AccountQueryService implements AccountQueryUseCase {
-    private static final Logger log = LoggerFactory.getLogger(AccountQueryService.class);
 
     private final AccountRepository accounts;
     private final AccountCachePort cache;
-
-    public AccountQueryService(AccountRepository accounts, AccountCachePort cache) {
-        this.accounts = accounts;
-        this.cache = cache;
-    }
 
     @Override
     public AccountView getAccount(Long accountId) {

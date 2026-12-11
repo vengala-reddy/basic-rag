@@ -20,6 +20,7 @@
     <java.version>27</java.version>
     <springdoc.version>3.2.1</springdoc.version>
     <resilience4j.version>2.4.0</resilience4j.version>
+    <lombok.version>1.18.48</lombok.version>
   </properties>
 
   <dependencies>
@@ -57,6 +58,12 @@
       <groupId>io.github.resilience4j</groupId>
       <artifactId>resilience4j-spring-boot4</artifactId>
       <version>${resilience4j.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <version>${lombok.version}</version>
+      <optional>true</optional>
     </dependency>
 
     <!-- OpenAPI / Swagger UI -->
@@ -104,6 +111,27 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <excludes>
+            <exclude>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+            </exclude>
+          </excludes>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+              <version>${lombok.version}</version>
+            </path>
+          </annotationProcessorPaths>
+        </configuration>
       </plugin>
     </plugins>
   </build>

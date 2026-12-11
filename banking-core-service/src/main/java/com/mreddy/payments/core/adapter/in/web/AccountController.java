@@ -2,7 +2,7 @@ package com.mreddy.payments.core.adapter.in.web;
 
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PathVariable;
-
+import lombok.RequiredArgsConstructor;
 import com.mreddy.payments.core.config.OpenApiConfig;
 import com.mreddy.payments.core.domain.model.AccountView;
 import com.mreddy.payments.core.domain.port.in.AccountQueryUseCase;
@@ -19,12 +19,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 @RequestMapping("/api/v1/accounts")
 @Tag(name = "Accounts")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+@RequiredArgsConstructor
 public class AccountController {
     private final AccountQueryUseCase useCase;
-
-    public AccountController(AccountQueryUseCase useCase) {
-        this.useCase = useCase;
-    }
 
     @GetMapping("/{accountId}")
     @PreAuthorize("hasAnyRole('TELLER', 'AUDITOR')")

@@ -26,6 +26,13 @@ spring:
             connect-timeout: 500ms
     kafka:
         bootstrap-servers: localhost:9092
+        producer:
+            acks: all
+            properties: 
+                enable.idempotence: true
+        consumer:
+            group-id: payment-audit
+            auto-offset-reset: earliest
     security:
         oauth2:
             resourceserver:
@@ -54,4 +61,9 @@ resilience4j:
 logging:
     level:
         com.mreddy.payments.core: DEBUG
-        
+app:
+    kafka:
+        topics:
+            payments-completed: payments.completed.v1
+    outbox:
+        relay-interval-ms: 1000

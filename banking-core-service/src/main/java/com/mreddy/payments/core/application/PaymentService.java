@@ -12,19 +12,16 @@ import com.mreddy.payments.core.domain.port.out.persistence.AccountRepository;
 import com.mreddy.payments.core.domain.port.out.persistence.PaymentEntity;
 import com.mreddy.payments.core.domain.port.out.persistence.PaymentRepository;
 
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class PaymentService implements PaymentUseCase{
     private final AccountRepository accounts;
     private final PaymentRepository payments;
     private final ApplicationEventPublisher events;
-
-    public PaymentService(AccountRepository accounts, PaymentRepository payments, ApplicationEventPublisher events) {
-        this.accounts = accounts;
-        this.payments = payments;
-        this.events = events;
-    }
 
     @Override @Transactional
     public PaymentResult initiate(Long accountId, Money money) {
