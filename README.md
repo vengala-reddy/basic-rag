@@ -4,7 +4,7 @@
 |---|---|
 | `frontend/` | Angular |
 | `banking-core-service/` | Java 27, Spring Boot 4, PostgreSQL, Redis, Kafka |
-| `serverless-fanout-engine/` | Serverless Framework v4, AWS Lambda (Node.js), S3, SQS + DLQ, DynamoDB, SES (LocalStack) |
+| `serverless-fanout-engine/` | Serverless Framework v4, AWS Lambda (Node.js), API Gateway REST API + JWT Lambda authorizer, S3, SQS + DLQ, DynamoDB, SES (LocalStack) |
 
 ## Local AWS (LocalStack)
 
@@ -45,3 +45,14 @@ Behind a TLS-inspecting corporate proxy, LocalStack must also trust the proxy's 
    ```
 
 Deploy with `serverless deploy --stage local` from `serverless-fanout-engine/`. The `local` stage pins `nodejs24.x`, the newest Node.js runtime the LocalStack docs mention; other stages use `nodejs26.x`. If `GET http://localhost:4566/_aws/lambda/runtimes` lists `nodejs26.x`, delete the `stages.local` block in `serverless.yml`.
+
+### fanout-engine REST API
+
+The API's Lambda authorizer accepts RS256 tokens from the `oauth2` mock IdP (`docker compose up -d oauth2`) that carry the `fanout-api` audience. On the `local` stage it checks `iss` = `http://localhost:8090/payments`, because Postman requests tokens from `localhost:8090`. It downloads the signing keys from `http://oauth2:8080/payments/jwks`, the compose service name, because Lambda containers join the `basic-rag_default` network. Other stages fail to deploy until you add their IdP's `jwtIssuer` and `jwksUri` params.
+
+| Route | Roles |
+|---|---|
+| `POST /batches` | `TELLER` |
+| `GET /payments/{paymentId}` | `TELLER`, `AUDITOR`, `OPS` |
+
+Set the Postman `fanoutApi` variable to `http://localhost:4566/_aws/execute-api/<RestApiId>/local`, using the `RestApiId` output of the `fanout-engine-local` stack.

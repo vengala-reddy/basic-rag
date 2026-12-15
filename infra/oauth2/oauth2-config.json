@@ -12,7 +12,8 @@
                     "claims": {
                         "sub": "teller-app",
                         "aud": [
-                            "banking-core-service"
+                            "banking-core-service",
+                            "fanout-api"
                         ],
                         "roles": [
                             "TELLER"
@@ -25,7 +26,8 @@
                     "claims": {
                         "sub": "auditor-app",
                         "aud": [
-                            "banking-core-service"
+                            "banking-core-service",
+                            "fanout-api"
                         ],
                         "roles": [
                             "AUDITOR"
@@ -38,7 +40,8 @@
                     "claims": {
                         "sub": "ops-app",
                         "aud": [
-                            "banking-core-service"
+                            "banking-core-service",
+                            "fanout-api"
                         ],
                         "roles": [
                             "OPS"

@@ -1,4 +1,5 @@
 # S3 (incoming/*.json) -> SQS (+ DLQ) -> Lambda worker -> DynamoDB (idempotent) + SES alert on the final attempt.
+# REST API (JWT Lambda authorizer): POST /batches drops a file into incoming/api/, GET /payments/{id} reads the result.
 service: fanout-engine
 frameworkVersion: '4'
 
@@ -11,9 +12,14 @@ stages:
       nodeRuntime: nodejs26.x
       alertFrom: alerts@payments.example.com
       alertTo: ops@payments.example.com
+      jwtAudience: fanout-api
+      # jwtIssuer and jwksUri have no default on purpose: an AWS stage must name its real IdP or the deploy fails.
   local:
     params:
       nodeRuntime: nodejs24.x # LocalStack 2026.11 documents Lambda runtimes up to nodejs24.x
+      # Postman gets tokens from localhost:8090, so that is the `iss`; the Lambda container reaches the same IdP by service name.
+      jwtIssuer: http://localhost:8090/payments
+      jwksUri: http://oauth2:8080/payments/jwks
 
 custom:
   maxReceiveCount: '3'
@@ -25,6 +31,12 @@ custom:
         - ${sls:stage}
         - ingest
         - Ref: AWS::AccountId
+  jwtAuthorizer:
+    name: authorizer
+    type: token
+    identitySource: method.request.header.Authorization
+    identityValidationExpression: '^Bearer [-\w]+\.[-\w]+\.[-\w]+$' # API Gateway answers 401 without invoking the Lambda
+    resultTtlInSeconds: 300 # policy cached per token; LocalStack does not cache
   localstack:
     stages:
       - local
@@ -89,6 +101,62 @@ functions:
           batchSize: 10
           functionResponseType: ReportBatchItemFailures
           maximumConcurrency: 5
+
+  authorizer:
+    handler: src/handlers/authorizer.handler
+    description: Verifies RS256 bearer JWTs against the IdP JWKS and returns a role-scoped IAM policy
+    memorySize: 256
+    timeout: 5 # covers the 3 s JWKS fetch timeout on a cold start
+    environment:
+      JWT_ISSUER: ${param:jwtIssuer}
+      JWT_AUDIENCE: ${param:jwtAudience}
+      JWKS_URI: ${param:jwksUri}
+    # No iam block: it calls no AWS API, so it keeps the default role, which allows only CloudWatch Logs.
+
+  submitBatch:
+    handler: src/handlers/api.submitBatch
+    description: POST /batches - stores a payment batch under incoming/api/ for the fan-out pipeline
+    memorySize: 256
+    timeout: 10
+    environment:
+      INGEST_BUCKET:
+        Ref: IngestBucket
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource:
+              Fn::Join:
+                - ''
+                - - Fn::GetAtt: [IngestBucket, Arn]
+                  - '/incoming/api/*'
+    events:
+      - http:
+          method: post
+          path: batches
+          authorizer: ${self:custom.jwtAuthorizer}
+
+  getPayment:
+    handler: src/handlers/api.getPayment
+    description: GET /payments/{paymentId} - reads the idempotent payment record written by the worker
+    memorySize: 256
+    timeout: 10
+    environment:
+      IDEMPOTENCY_TABLE:
+        Ref: IdempotencyTable
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: dynamodb:GetItem
+            Resource:
+              Fn::GetAtt: [IdempotencyTable, Arn]
+    events:
+      - http:
+          method: get
+          path: payments/{paymentId}
+          authorizer: ${self:custom.jwtAuthorizer}
 
 resources:
   Resources:
@@ -185,3 +253,6 @@ resources:
     IdempotencyTableName:
       Value:
         Ref: IdempotencyTable
+    RestApiId:
+      Value:
+        Ref: ApiGatewayRestApi

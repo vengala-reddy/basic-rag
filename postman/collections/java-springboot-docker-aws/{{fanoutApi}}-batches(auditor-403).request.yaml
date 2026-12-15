@@ -1,0 +1,14 @@
+$kind: http-request
+name: "{{fanoutApi}}/batches(auditor-403)"
+description: "fanout-engine REST API: a valid AUDITOR token cannot submit batches (403)."
+url: "{{fanoutApi}}/batches"
+method: POST
+body:
+  type: json
+  content: |-
+    { "batchId": "BATCH-API-002", "payments": [] }
+auth:
+  type: bearer
+  credentials:
+    token: "{{auditorToken}}"
+order: 15000

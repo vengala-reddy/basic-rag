@@ -1,0 +1,10 @@
+$kind: http-request
+name: "{{fanoutApi}}/batches(no-token-401)"
+description: "fanout-engine REST API: no Authorization header (401)."
+url: "{{fanoutApi}}/batches"
+method: POST
+body:
+  type: json
+  content: |-
+    { "batchId": "BATCH-API-003", "payments": [] }
+order: 16000

@@ -1,0 +1,21 @@
+$kind: http-request
+name: "{{fanoutApi}}/batches(teller)"
+description: "fanout-engine REST API: TELLER submits a batch (202, then 409 on resend). Needs tellerToken from {{idp}}/token-teller-app."
+url: "{{fanoutApi}}/batches"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "batchId": "BATCH-API-001",
+      "payments": [
+        { "paymentId": "PAY-2001", "amount": "42.00", "currency": "USD", "debtorAccount": "ACC-100", "creditorAccount": "ACC-200" },
+        { "paymentId": "PAY-2002", "amount": "7.50", "currency": "GBP", "debtorAccount": "ACC-100", "creditorAccount": "ACC-300" },
+        { "paymentId": "PAY-2003", "amount": "15.00", "currency": "usd", "debtorAccount": "ACC-100", "creditorAccount": "ACC-400" }
+      ]
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{tellerToken}}"
+order: 14000

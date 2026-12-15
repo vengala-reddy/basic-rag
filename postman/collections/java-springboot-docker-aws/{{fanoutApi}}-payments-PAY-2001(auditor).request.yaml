@@ -1,0 +1,10 @@
+$kind: http-request
+name: "{{fanoutApi}}/payments/PAY-2001(auditor)"
+description: "fanout-engine REST API: AUDITOR reads the record the worker wrote (200), or 404 before it has run."
+url: "{{fanoutApi}}/payments/PAY-2001"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{auditorToken}}"
+order: 17000
