@@ -1,0 +1,6 @@
+$kind: http-request
+name: "{{localstack}}/_aws/ses"
+description: "Emails captured by LocalStack SES, filtered by sender (fanout-engine DLQ alerts)"
+url: "{{localstack}}/_aws/ses?email=alerts@payments.example.com"
+method: GET
+order: 13000

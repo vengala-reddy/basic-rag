@@ -1,0 +1,6 @@
+$kind: http-request
+name: "{{localstack}}/_localstack/health"
+description: "Emulated services and LocalStack version"
+url: "{{localstack}}/_localstack/health"
+method: GET
+order: 11000

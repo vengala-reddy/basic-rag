@@ -1,0 +1,8 @@
+{
+  "batchId": "BATCH-2026-12-15-001",
+  "payments": [
+    { "paymentId": "PAY-1001", "amount": "125.00", "currency": "USD", "debtorAccount": "ACC-100200", "creditorAccount": "ACC-300400" },
+    { "paymentId": "PAY-1002", "amount": "980.50", "currency": "EUR", "debtorAccount": "ACC-100200", "creditorAccount": "ACC-500600" },
+    { "paymentId": "PAY-1003", "amount": "-5.00", "currency": "USD", "debtorAccount": "ACC-100200", "creditorAccount": "ACC-700800" }
+  ]
+}

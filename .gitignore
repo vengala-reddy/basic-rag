@@ -26,6 +26,9 @@ dist/
 *.pem
 *.key
 
+# Machine-specific Compose settings (e.g. corporate CA bundle for LocalStack)
+docker-compose.override.yml
+
 # OS
 .DS_Store
 Thumbs.db

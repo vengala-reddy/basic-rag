@@ -1,0 +1,6 @@
+$kind: http-request
+name: "{{localstack}}/_localstack/info"
+description: "Hobby license check: expect \"is_license_activated\": true"
+url: "{{localstack}}/_localstack/info"
+method: GET
+order: 10000

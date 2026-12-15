@@ -1,0 +1,28 @@
+{
+  "name": "serverless-fanout-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "S3 -> SQS (+DLQ) -> Lambda payment batch fan-out with DynamoDB idempotency and SES alerts (Serverless Framework v4, LocalStack)",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1190.0",
+    "@aws-sdk/client-s3": "^3.1190.0",
+    "@aws-sdk/client-ses": "^3.1190.0",
+    "@aws-sdk/lib-dynamodb": "^3.1190.0"
+  },
+  "devDependencies": {
+    "aws-sdk-client-mock": "^4.1.0",
+    "serverless-localstack": "^1.4.0"
+  },
+  "overrides": {
+    "serverless-localstack": {
+      "adm-zip": "^0.6.1"
+    }
+  }
+}

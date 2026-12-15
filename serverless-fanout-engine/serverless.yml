@@ -1,0 +1,187 @@
+# S3 (incoming/*.json) -> SQS (+ DLQ) -> Lambda worker -> DynamoDB (idempotent) + SES alert on the final attempt.
+service: fanout-engine
+frameworkVersion: '4'
+
+plugins:
+  - serverless-localstack # active only for the stages in custom.localstack.stages
+
+stages:
+  default:
+    params:
+      nodeRuntime: nodejs26.x
+      alertFrom: alerts@payments.example.com
+      alertTo: ops@payments.example.com
+  local:
+    params:
+      nodeRuntime: nodejs24.x # LocalStack 2026.11 documents Lambda runtimes up to nodejs24.x
+
+custom:
+  maxReceiveCount: '3'
+  # Resolved by CloudFormation: globally unique on AWS, and no STS lookup is needed at package time.
+  ingestBucketName:
+    Fn::Join:
+      - '-'
+      - - ${self:service}
+        - ${sls:stage}
+        - ingest
+        - Ref: AWS::AccountId
+  localstack:
+    stages:
+      - local
+    autostart: false # LocalStack runs from the repo's docker-compose.yml
+
+provider:
+  name: aws
+  runtime: ${param:nodeRuntime}
+  architecture: arm64
+  region: us-east-1
+  stage: local
+  logRetentionInDays: 14
+
+build:
+  esbuild:
+    format: esm
+    outExtension:
+      '.js': '.mjs'
+    minify: true
+    sourcemap:
+      type: linked
+      setNodeOptions: true
+
+functions:
+  worker:
+    handler: src/handlers/worker.handler
+    description: Fans out S3 payment batch files from SQS into idempotent DynamoDB records
+    memorySize: 512
+    timeout: 10 # IngestQueue VisibilityTimeout must stay >= 6x this value
+    environment:
+      IDEMPOTENCY_TABLE:
+        Ref: IdempotencyTable
+      IDEMPOTENCY_TTL_DAYS: '30'
+      MAX_RECEIVE_COUNT: ${self:custom.maxReceiveCount}
+      ALERT_FROM: ${param:alertFrom}
+      ALERT_TO: ${param:alertTo}
+    iam:
+      role:
+        # Per-function role; the Framework adds the SQS polling and CloudWatch Logs permissions itself.
+        statements:
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource:
+              Fn::Join:
+                - ''
+                - - Fn::GetAtt: [IngestBucket, Arn]
+                  - '/incoming/*'
+          - Effect: Allow
+            Action: dynamodb:PutItem
+            Resource:
+              Fn::GetAtt: [IdempotencyTable, Arn]
+          - Effect: Allow
+            Action: ses:SendEmail
+            Resource: '*'
+            Condition:
+              StringEquals:
+                ses:FromAddress: ${param:alertFrom}
+    events:
+      - sqs:
+          arn:
+            Fn::GetAtt: [IngestQueue, Arn]
+          batchSize: 10
+          functionResponseType: ReportBatchItemFailures
+          maximumConcurrency: 5
+
+resources:
+  Resources:
+    IngestDLQ:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-${sls:stage}-ingest-dlq
+        MessageRetentionPeriod: 1209600 # 14 days, the SQS maximum, to investigate and redrive
+
+    IngestQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-${sls:stage}-ingest
+        VisibilityTimeout: 60 # 6x the worker timeout (10 s), per AWS guidance for Lambda event sources
+        RedrivePolicy:
+          deadLetterTargetArn:
+            Fn::GetAtt: [IngestDLQ, Arn]
+          maxReceiveCount: ${self:custom.maxReceiveCount}
+
+    IngestQueuePolicy:
+      Type: AWS::SQS::QueuePolicy
+      Properties:
+        Queues:
+          - Ref: IngestQueue
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Sid: AllowS3ObjectCreatedEvents
+              Effect: Allow
+              Principal:
+                Service: s3.amazonaws.com
+              Action: sqs:SendMessage
+              Resource:
+                Fn::GetAtt: [IngestQueue, Arn]
+              Condition:
+                # Built from the bucket name, not Ref, because the bucket must be created after this policy.
+                ArnEquals:
+                  aws:SourceArn:
+                    Fn::Join:
+                      - ''
+                      - - 'arn:'
+                        - Ref: AWS::Partition
+                        - ':s3:::'
+                        - ${self:custom.ingestBucketName}
+                StringEquals:
+                  aws:SourceAccount:
+                    Ref: AWS::AccountId
+
+    IngestBucket:
+      Type: AWS::S3::Bucket
+      DependsOn: IngestQueuePolicy # S3 checks that it may publish to the queue when the notification is created
+      Properties:
+        BucketName: ${self:custom.ingestBucketName}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+        NotificationConfiguration:
+          QueueConfigurations:
+            - Event: 's3:ObjectCreated:*'
+              Queue:
+                Fn::GetAtt: [IngestQueue, Arn]
+              Filter:
+                S3Key:
+                  Rules:
+                    - Name: prefix
+                      Value: incoming/
+                    - Name: suffix
+                      Value: .json
+
+    IdempotencyTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-${sls:stage}-idempotency
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: pk
+            AttributeType: S
+        KeySchema:
+          - AttributeName: pk
+            KeyType: HASH
+        TimeToLiveSpecification:
+          AttributeName: expiresAt
+          Enabled: true
+
+  Outputs:
+    IngestBucketName:
+      Value:
+        Ref: IngestBucket
+    IngestDlqUrl:
+      Value:
+        Ref: IngestDLQ
+    IdempotencyTableName:
+      Value:
+        Ref: IdempotencyTable

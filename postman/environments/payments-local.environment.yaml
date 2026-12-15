@@ -10,4 +10,6 @@ values:
     value: ''
   - key: opsToken
     value: ''
+  - key: localstack
+    value: http://localhost:4566
 color: 120

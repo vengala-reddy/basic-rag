@@ -1,0 +1,6 @@
+$kind: http-request
+name: "{{localstack}}/_aws/lambda/runtimes"
+description: "Lambda runtimes this LocalStack version can run (the local stage pins nodejs24.x)"
+url: "{{localstack}}/_aws/lambda/runtimes"
+method: GET
+order: 12000

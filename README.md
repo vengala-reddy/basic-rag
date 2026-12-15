@@ -3,5 +3,45 @@
 | Module | Stack |
 |---|---|
 | `frontend/` | Angular |
-| `banking-core-service/` | Java 25, Spring Boot 4, PostgreSQL, Redis, Kafka |
-| `serverless-fanout-engine/` | Serverless Framework v4, AWS Lambda, SQS, DynamoDB (LocalStack) |
+| `banking-core-service/` | Java 27, Spring Boot 4, PostgreSQL, Redis, Kafka |
+| `serverless-fanout-engine/` | Serverless Framework v4, AWS Lambda (Node.js), S3, SQS + DLQ, DynamoDB, SES (LocalStack) |
+
+## Local AWS (LocalStack)
+
+`docker compose up -d localstack` runs `localstack/localstack:2026.11.3`, which needs a free Hobby auth token in the `LOCALSTACK_AUTH_TOKEN` environment variable. Without a valid token the container logs `License activation failed!` and exits.
+
+Copy your Developer Auth Token (it starts with `ls-`) from the [Auth Tokens page](https://app.localstack.cloud/workspace/auth-tokens), then paste it into this hidden prompt. That saves it for your Windows user and the current terminal. Restart VS Code so new terminals pick it up.
+
+```powershell
+$token = [System.Net.NetworkCredential]::new('', (Read-Host 'LocalStack auth token' -AsSecureString)).Password.Trim()
+if ($token.StartsWith('ls-')) {
+  [Environment]::SetEnvironmentVariable('LOCALSTACK_AUTH_TOKEN', $token, 'User')
+  $env:LOCALSTACK_AUTH_TOKEN = $token
+  'Saved LOCALSTACK_AUTH_TOKEN'
+} else { 'Not an auth token: it must start with ls-' }
+Remove-Variable token
+```
+
+Behind a TLS-inspecting corporate proxy, LocalStack must also trust the proxy's root CA:
+
+1. `node infra/localstack/build-ca-bundle.mjs` writes `infra/localstack/certs/ca-bundle.pem` (gitignored).
+2. Create the gitignored `docker-compose.override.yml`, which Compose merges automatically:
+
+   ```yaml
+   services:
+     localstack:
+       environment:
+         REQUESTS_CA_BUNDLE: /certs/ca-bundle.pem
+         CURL_CA_BUNDLE: /certs/ca-bundle.pem
+         SSL_CERT_FILE: /certs/ca-bundle.pem
+         NODE_EXTRA_CA_CERTS: /certs/ca-bundle.pem
+       volumes:
+         - type: bind
+           source: ./infra/localstack/certs/ca-bundle.pem
+           target: /certs/ca-bundle.pem
+           read_only: true
+           bind:
+             create_host_path: false
+   ```
+
+Deploy with `serverless deploy --stage local` from `serverless-fanout-engine/`. The `local` stage pins `nodejs24.x`, the newest Node.js runtime the LocalStack docs mention; other stages use `nodejs26.x`. If `GET http://localhost:4566/_aws/lambda/runtimes` lists `nodejs26.x`, delete the `stages.local` block in `serverless.yml`.
