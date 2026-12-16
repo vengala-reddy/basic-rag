@@ -11,7 +11,7 @@ values:
   - key: opsToken
     value: ''
   - key: localstack
-    value: http://localhost:4566
+    value: 'http://localhost:4566'
   - key: fanoutApi
     value: ''
 color: 120

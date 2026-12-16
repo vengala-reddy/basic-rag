@@ -9,4 +9,11 @@ body:
     grant_type: client_credentials
     client_id: teller-app
     client_secret: local-secret
+scripts:
+  - type: afterResponse
+    code: pm.environment.set('tellerToken', pm.response.json().access_token);
+    language: text/javascript
+  - type: beforeRequest
+    code: ""
+    language: text/javascript
 order: 2000
