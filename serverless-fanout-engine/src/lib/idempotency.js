@@ -1,4 +1,4 @@
-import { PutCommand } from '@aws-sdk/lib-dynamodb';
+import { DeleteCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { ddb } from './clients.js';
 
 const SECONDS_PER_DAY = 86_400;
@@ -22,4 +22,9 @@ export async function putOnce(item) {
     if (err.name === 'ConditionalCheckFailedException') return false;
     throw err;
   }
+}
+
+/** Gives up a key claimed with putOnce, so a retry of work that failed after the claim can claim it again. */
+export async function release(pk) {
+  await ddb.send(new DeleteCommand({ TableName: process.env.IDEMPOTENCY_TABLE, Key: { pk } }));
 }

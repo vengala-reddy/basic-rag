@@ -4,7 +4,7 @@
 |---|---|
 | `frontend/` | Angular |
 | `banking-core-service/` | Java 27, Spring Boot 4, PostgreSQL, Redis, Kafka |
-| `serverless-fanout-engine/` | Serverless Framework v4, AWS Lambda (Node.js), API Gateway REST API + JWT Lambda authorizer, S3, SQS + DLQ, DynamoDB, SES (LocalStack) |
+| `serverless-fanout-engine/` | Serverless Framework v4, AWS Lambda (Node.js), API Gateway REST API + JWT Lambda authorizer, EventBridge Scheduler, S3, SQS + DLQ, DynamoDB, SES (LocalStack) |
 
 ## Local AWS (LocalStack)
 
@@ -58,3 +58,9 @@ LocalStack creates the authorizer but never invokes it, so on the `local` stage 
 | `GET /payments/{paymentId}` | `TELLER`, `AUDITOR`, `OPS` |
 
 Set the Postman `fanoutApi` variable to `http://localhost:4566/_aws/execute-api/<RestApiId>/local`, using the `RestApiId` output of the `fanout-engine-local` stack.
+
+### fanout-engine EOD cut-off schedule
+
+An EventBridge Scheduler schedule (`method: scheduler`) runs `eodReport` at `cron(30 17 ? * MON-FRI *)` in `America/New_York`. Scheduler applies daylight saving time itself: the run is 22:30 UTC under EST and 21:30 UTC under EDT, with no cron change. If the ingest DLQ has messages, the function claims `EOD_REPORT#<business date>` in the idempotency table and emails ops once. The business date comes from the schedule's `<aws.scheduler.scheduled-time>`, read in New York time, so a duplicate delivery or a Lambda retry after midnight still maps to the same day.
+
+On LocalStack, run it on demand with the Postman request `{{localstack}}/_aws/scheduler/.../trigger`. That fires the `fanout-engine-local-eod-cutoff` schedule immediately, even outside its window.

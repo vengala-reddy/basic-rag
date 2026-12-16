@@ -1,5 +1,6 @@
 # S3 (incoming/*.json) -> SQS (+ DLQ) -> Lambda worker -> DynamoDB (idempotent) + SES alert on the final attempt.
 # REST API (JWT Lambda authorizer): POST /batches drops a file into incoming/api/, GET /payments/{id} reads the result.
+# EventBridge Scheduler: weekday 17:30 America/New_York cut-off (DST-aware) emails ops once if batches are stuck in the DLQ.
 service: fanout-engine
 frameworkVersion: '4'
 
@@ -25,6 +26,11 @@ stages:
 
 custom:
   maxReceiveCount: '3'
+  # Wall-clock time in an IANA zone: Scheduler fires at 22:30Z under EST and 21:30Z under EDT, with no cron change.
+  # Kept clear of 01:00-03:00, where spring-forward skips a run and fall-back repeats the hour.
+  eodCutoff:
+    cron: cron(30 17 ? * MON-FRI *)
+    timezone: America/New_York
   # Resolved by CloudFormation: globally unique on AWS, and no STS lookup is needed at package time.
   ingestBucketName:
     Fn::Join:
@@ -167,6 +173,55 @@ functions:
           method: get
           path: payments/{paymentId}
           authorizer: ${self:custom.jwtAuthorizer}
+
+  eodReport:
+    handler: src/handlers/eodReport.handler
+    description: Weekday end-of-day cut-off - emails ops once per business date if payment batches are stuck in the DLQ
+    memorySize: 256
+    timeout: 10
+    environment:
+      BUSINESS_TIMEZONE: ${self:custom.eodCutoff.timezone}
+      DLQ_URL:
+        Ref: IngestDLQ
+      IDEMPOTENCY_TABLE:
+        Ref: IdempotencyTable
+      IDEMPOTENCY_TTL_DAYS: '30'
+      ALERT_FROM: ${param:alertFrom}
+      ALERT_TO: ${param:alertTo}
+    iam:
+      role:
+        # The Framework also lets scheduler.amazonaws.com assume this role and grants it lambda:InvokeFunction on this function.
+        statements:
+          - Effect: Allow
+            Action: sqs:GetQueueAttributes
+            Resource:
+              Fn::GetAtt: [IngestDLQ, Arn]
+          - Effect: Allow
+            Action:
+              - dynamodb:PutItem
+              - dynamodb:DeleteItem
+            Resource:
+              Fn::GetAtt: [IdempotencyTable, Arn]
+            Condition:
+              ForAllValues:StringLike:
+                dynamodb:LeadingKeys:
+                  - EOD_REPORT#*
+          - Effect: Allow
+            Action: ses:SendEmail
+            Resource: '*'
+            Condition:
+              StringEquals:
+                ses:FromAddress: ${param:alertFrom}
+    events:
+      - schedule:
+          method: scheduler
+          name: ${self:service}-${sls:stage}-eod-cutoff
+          description: Weekday 17:30 America/New_York payment DLQ cut-off check
+          rate: ${self:custom.eodCutoff.cron}
+          timezone: ${self:custom.eodCutoff.timezone}
+          input:
+            scheduledTime: <aws.scheduler.scheduled-time>
+            executionId: <aws.scheduler.execution-id>
 
 resources:
   Resources:

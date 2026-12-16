@@ -1,0 +1,6 @@
+$kind: http-request
+name: "{{localstack}}/_aws/scheduler/.../trigger"
+description: "Fires the fanout-engine EOD cut-off schedule now (LocalStack only), without waiting for 17:30 America/New_York. Check {{localstack}}/_aws/ses for the email."
+url: "{{localstack}}/_aws/scheduler/schedules/arn:aws:scheduler:us-east-1:000000000000:schedule/default/fanout-engine-local-eod-cutoff/trigger"
+method: POST
+order: 18000
