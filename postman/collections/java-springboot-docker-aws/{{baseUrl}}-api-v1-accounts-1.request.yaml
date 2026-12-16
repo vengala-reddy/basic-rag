@@ -3,9 +3,6 @@ name: "{{baseUrl}}/api/v1/accounts/1"
 description: ""
 url: "{{baseUrl}}/api/v1/accounts/1"
 method: GET
-body:
-  type: json
-  content: ""
 auth:
   type: bearer
   credentials:

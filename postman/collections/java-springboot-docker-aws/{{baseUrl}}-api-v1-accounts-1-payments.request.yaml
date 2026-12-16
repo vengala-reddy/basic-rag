@@ -15,5 +15,5 @@ body:
 auth:
   type: bearer
   credentials:
-    token: "{{auditorToken}}"
+    token: "{{tellerToken}}"
 order: 6000
