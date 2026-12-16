@@ -17,13 +17,26 @@ function caller(event) {
   return { sub: auth.principalId ?? auth.sub, roles: auth.roles ? String(auth.roles).split(',') : [] };
 }
 
+function forbidden(route, event, roles) {
+  console.warn(
+    JSON.stringify({
+      msg: 'access denied',
+      route,
+      roles,
+      authorizerKeys: Object.keys(event.requestContext?.authorizer ?? {}),
+      hasAuthorizationHeader: Boolean(event.headers?.Authorization ?? event.headers?.authorization),
+    }),
+  );
+  return json(403, { message: 'Forbidden' });
+}
+
 /**
  * POST /batches (TELLER). Writes the batch to incoming/api/ so the S3 -> SQS -> worker pipeline from 8.1 picks it up.
  * IfNoneMatch makes the write create-only, so resubmitting a batchId is a 409 instead of a silent overwrite.
  */
 export async function submitBatch(event) {
   const { sub, roles } = caller(event);
-  if (!canCall('POST /batches', roles)) return json(403, { message: 'Forbidden' });
+  if (!canCall('POST /batches', roles)) return forbidden('POST /batches', event, roles);
 
   const body = event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString('utf8') : (event.body ?? '');
   let batch;
@@ -63,7 +76,7 @@ export async function submitBatch(event) {
 /** GET /payments/{paymentId} (TELLER, AUDITOR, OPS). Reads the record the worker wrote with putOnce. */
 export async function getPayment(event) {
   const { roles } = caller(event);
-  if (!canCall('GET /payments/{paymentId}', roles)) return json(403, { message: 'Forbidden' });
+  if (!canCall('GET /payments/{paymentId}', roles)) return forbidden('GET /payments/{paymentId}', event, roles);
 
   const paymentId = event.pathParameters?.paymentId;
   const { Item } = await ddb.send(
