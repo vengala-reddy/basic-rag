@@ -13,6 +13,7 @@ stages:
       alertFrom: alerts@payments.example.com
       alertTo: ops@payments.example.com
       jwtAudience: fanout-api
+      verifyJwtInHandler: 'false' # on AWS, API Gateway enforces the authorizer
       # jwtIssuer and jwksUri have no default on purpose: an AWS stage must name its real IdP or the deploy fails.
   local:
     params:
@@ -20,6 +21,7 @@ stages:
       # Postman gets tokens from localhost:8090, so that is the `iss`; the Lambda container reaches the same IdP by service name.
       jwtIssuer: http://localhost:8090/payments
       jwksUri: http://oauth2:8080/payments/jwks
+      verifyJwtInHandler: 'true' # LocalStack never invokes Lambda authorizers, so the API handlers verify the token themselves
 
 custom:
   maxReceiveCount: '3'
@@ -121,6 +123,10 @@ functions:
     environment:
       INGEST_BUCKET:
         Ref: IngestBucket
+      VERIFY_JWT_IN_HANDLER: ${param:verifyJwtInHandler}
+      JWT_ISSUER: ${param:jwtIssuer, ''}
+      JWT_AUDIENCE: ${param:jwtAudience}
+      JWKS_URI: ${param:jwksUri, ''}
     iam:
       role:
         statements:
@@ -145,6 +151,10 @@ functions:
     environment:
       IDEMPOTENCY_TABLE:
         Ref: IdempotencyTable
+      VERIFY_JWT_IN_HANDLER: ${param:verifyJwtInHandler}
+      JWT_ISSUER: ${param:jwtIssuer, ''}
+      JWT_AUDIENCE: ${param:jwtAudience}
+      JWKS_URI: ${param:jwksUri, ''}
     iam:
       role:
         statements:

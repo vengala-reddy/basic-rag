@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { afterEach, before, beforeEach, describe, it } from 'node:test';
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { mockClient } from 'aws-sdk-client-mock';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
+import { submitBatch } from '../src/handlers/api.js';
 import { handler } from '../src/handlers/authorizer.js';
+
+const s3Mock = mockClient(S3Client);
 
 const ISSUER = 'http://localhost:8090/payments';
 const AUDIENCE = 'fanout-api';
 const API_STAGE_ARN = 'arn:aws:execute-api:us-east-1:000000000000:abc123/local';
 
-let server;
 let jwksUri;
+let jwk;
 let trustedKey;
 let untrustedKey;
 
@@ -44,18 +48,8 @@ describe('JWT authorizer', () => {
   before(async () => {
     trustedKey = await generateKeyPair('RS256');
     untrustedKey = await generateKeyPair('RS256');
-    const jwk = { ...(await exportJWK(trustedKey.publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
-    server = createServer((req, res) => {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ keys: [jwk] }));
-    });
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    jwksUri = `http://127.0.0.1:${server.address().port}/payments/jwks`;
-  });
-
-  after(() => {
-    server.closeAllConnections();
-    server.close();
+    jwk = { ...(await exportJWK(trustedKey.publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
+    jwksUri = 'http://oauth2.test/payments/jwks';
   });
 
   beforeEach((t) => {
@@ -63,6 +57,11 @@ describe('JWT authorizer', () => {
     process.env.JWT_AUDIENCE = AUDIENCE;
     process.env.JWKS_URI = jwksUri;
     t.mock.method(console, 'info', () => {});
+    // jose fetches the key set with the global fetch: serve it from memory, and fail like an unreachable IdP otherwise.
+    t.mock.method(globalThis, 'fetch', async (url) => {
+      if (String(url) !== jwksUri) throw new TypeError('fetch failed');
+      return Response.json({ keys: [jwk] });
+    });
   });
 
   it('allows a TELLER every route its role grants, so the cached policy also covers its next call', async () => {
@@ -130,5 +129,52 @@ describe('JWT authorizer', () => {
     delete process.env.JWT_AUDIENCE;
 
     await assert.rejects(handler(tokenEvent(`Bearer ${await sign()}`)), /Authorizer misconfigured/);
+  });
+
+  describe('API handlers on LocalStack, where no authorizer runs', () => {
+    const apiEvent = async (options) => ({
+      headers: { Authorization: `Bearer ${await sign(options)}` },
+      body: JSON.stringify({ batchId: 'B-1', payments: [{ paymentId: 'P-1', amount: '1.00', currency: 'USD' }] }),
+      requestContext: {},
+    });
+
+    beforeEach(() => {
+      process.env.VERIFY_JWT_IN_HANDLER = 'true';
+      process.env.INGEST_BUCKET = 'fanout-engine-test-ingest-000000000000';
+      s3Mock.reset();
+      s3Mock.on(PutObjectCommand).resolves({});
+    });
+
+    afterEach(() => {
+      delete process.env.VERIFY_JWT_IN_HANDLER;
+    });
+
+    it('verifies the bearer token itself and lets a TELLER submit', async (t) => {
+      t.mock.method(console, 'warn', () => {});
+      const response = await submitBatch(await apiEvent());
+
+      assert.equal(response.statusCode, 202);
+      assert.equal(s3Mock.commandCalls(PutObjectCommand)[0].args[0].input.Metadata['submitted-by'], 'teller-app');
+    });
+
+    it('answers 403 to an AUDITOR token and 401 to a bad or missing token, without touching S3', async (t) => {
+      t.mock.method(console, 'warn', () => {});
+      const forged = await apiEvent({ key: untrustedKey.privateKey });
+      const missing = { ...(await apiEvent()), headers: {} };
+
+      assert.equal((await submitBatch(await apiEvent({ roles: ['AUDITOR'] }))).statusCode, 403);
+      assert.equal((await submitBatch(forged)).statusCode, 401);
+      assert.equal((await submitBatch(missing)).statusCode, 401);
+      assert.equal(s3Mock.commandCalls(PutObjectCommand).length, 0);
+    });
+
+    it('does not verify anything when the stage does not set VERIFY_JWT_IN_HANDLER, as on AWS', async (t) => {
+      t.mock.method(console, 'warn', () => {});
+      delete process.env.VERIFY_JWT_IN_HANDLER;
+
+      const response = await submitBatch(await apiEvent());
+
+      assert.equal(response.statusCode, 403);
+    });
   });
 });

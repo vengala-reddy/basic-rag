@@ -50,6 +50,8 @@ Deploy with `serverless deploy --stage local` from `serverless-fanout-engine/`. 
 
 The API's Lambda authorizer accepts RS256 tokens from the `oauth2` mock IdP (`docker compose up -d oauth2`) that carry the `fanout-api` audience. On the `local` stage it checks `iss` = `http://localhost:8090/payments`, because Postman requests tokens from `localhost:8090`. It downloads the signing keys from `http://oauth2:8080/payments/jwks`, the compose service name, because Lambda containers join the `basic-rag_default` network. Other stages fail to deploy until you add their IdP's `jwtIssuer` and `jwksUri` params.
 
+LocalStack creates the authorizer but never invokes it, so on the `local` stage (`verifyJwtInHandler: 'true'`) the two API handlers run the same token check themselves (`src/lib/jwt.js`) and apply the role map. On AWS the flag is `'false'`: API Gateway runs the authorizer and the handlers trust its context.
+
 | Route | Roles |
 |---|---|
 | `POST /batches` | `TELLER` |

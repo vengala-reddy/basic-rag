@@ -3,6 +3,7 @@ import { GetCommand } from '@aws-sdk/lib-dynamodb';
 import { canCall } from '../lib/access.js';
 import { parseBatch } from '../lib/batch.js';
 import { ddb, s3 } from '../lib/clients.js';
+import { Unauthorized, verifyBearer } from '../lib/jwt.js';
 
 const BATCH_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
@@ -12,21 +13,33 @@ const json = (statusCode, body) => ({
   body: JSON.stringify(body),
 });
 
-function caller(event) {
+/**
+ * The caller comes from the authorizer's context. LocalStack does not run Lambda authorizers, so there the stage sets
+ * VERIFY_JWT_IN_HANDLER=true and the handler verifies the bearer token itself. AWS stages never set it.
+ */
+async function authenticate(event) {
   const auth = event.requestContext?.authorizer ?? {};
-  return { sub: auth.principalId ?? auth.sub, roles: auth.roles ? String(auth.roles).split(',') : [] };
+  if (auth.roles !== undefined || process.env.VERIFY_JWT_IN_HANDLER !== 'true') {
+    return { sub: auth.principalId ?? auth.sub, roles: auth.roles ? String(auth.roles).split(',') : [] };
+  }
+  const headers = event.headers ?? {};
+  return verifyBearer(headers.Authorization ?? headers.authorization);
 }
 
-function forbidden(route, event, roles) {
-  console.warn(
-    JSON.stringify({
-      msg: 'access denied',
-      route,
-      roles,
-      authorizerKeys: Object.keys(event.requestContext?.authorizer ?? {}),
-      hasAuthorizationHeader: Boolean(event.headers?.Authorization ?? event.headers?.authorization),
-    }),
-  );
+const withCaller = (handle) => async (event) => {
+  let caller;
+  try {
+    caller = await authenticate(event);
+  } catch (err) {
+    if (!(err instanceof Unauthorized)) throw err;
+    console.warn(JSON.stringify({ msg: 'token rejected', reason: err.message }));
+    return json(401, { message: 'Unauthorized' });
+  }
+  return handle(event, caller);
+};
+
+function forbidden(route, roles) {
+  console.warn(JSON.stringify({ msg: 'access denied', route, roles }));
   return json(403, { message: 'Forbidden' });
 }
 
@@ -34,9 +47,8 @@ function forbidden(route, event, roles) {
  * POST /batches (TELLER). Writes the batch to incoming/api/ so the S3 -> SQS -> worker pipeline from 8.1 picks it up.
  * IfNoneMatch makes the write create-only, so resubmitting a batchId is a 409 instead of a silent overwrite.
  */
-export async function submitBatch(event) {
-  const { sub, roles } = caller(event);
-  if (!canCall('POST /batches', roles)) return forbidden('POST /batches', event, roles);
+export const submitBatch = withCaller(async (event, { sub, roles }) => {
+  if (!canCall('POST /batches', roles)) return forbidden('POST /batches', roles);
 
   const body = event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString('utf8') : (event.body ?? '');
   let batch;
@@ -71,12 +83,11 @@ export async function submitBatch(event) {
 
   console.info(JSON.stringify({ msg: 'batch submitted', batchId: batch.batchId, key, submittedBy: sub }));
   return json(202, { batchId: batch.batchId, key, payments: batch.payments.length });
-}
+});
 
 /** GET /payments/{paymentId} (TELLER, AUDITOR, OPS). Reads the record the worker wrote with putOnce. */
-export async function getPayment(event) {
-  const { roles } = caller(event);
-  if (!canCall('GET /payments/{paymentId}', roles)) return forbidden('GET /payments/{paymentId}', event, roles);
+export const getPayment = withCaller(async (event, { roles }) => {
+  if (!canCall('GET /payments/{paymentId}', roles)) return forbidden('GET /payments/{paymentId}', roles);
 
   const paymentId = event.pathParameters?.paymentId;
   const { Item } = await ddb.send(
@@ -86,4 +97,4 @@ export async function getPayment(event) {
 
   const { pk, expiresAt, ...payment } = Item;
   return json(200, { paymentId, ...payment });
-}
+});
