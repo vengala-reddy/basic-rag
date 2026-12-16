@@ -15,5 +15,5 @@ body:
 auth:
   type: bearer
   credentials:
-    token: "{{json_web_token_0uag}}"
+    token: "{{auditorToken}}"
 order: 6000

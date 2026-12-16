@@ -9,4 +9,8 @@ body:
     grant_type: client_credentials
     client_secret: local-secret
     client_id: ops-app
+scripts:
+  - type: afterResponse
+    code: pm.environment.set('opsToken', pm.response.json().access_token);
+    language: text/javascript
 order: 4000
