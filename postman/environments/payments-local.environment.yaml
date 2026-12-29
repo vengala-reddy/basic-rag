@@ -14,4 +14,6 @@ values:
     value: 'http://localhost:4566'
   - key: fanoutApi
     value: ''
+  - key: mcpSession
+    value: ''
 color: 120

@@ -40,6 +40,13 @@ spring:
                     issuer-uri: http://localhost:8090/payments
                     audiences:
                       - banking-core-service
+    ai:
+        mcp:
+            server:
+                name: banking-core-mcp
+                version: 0.0.1
+                type: SYNC
+                protocol: STREAMABLE
 management:
     endpoints:
         web:
