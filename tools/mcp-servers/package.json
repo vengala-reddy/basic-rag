@@ -1,0 +1,13 @@
+{
+  "name": "mcp-servers",
+  "private": true,
+  "description": "Pinned local installs of the MCP servers used by .mcp.json, so they start without downloading.",
+  "scripts": {
+    "setup": "npm ci --registry https://registry.npmjs.org && npm run setup:aws-iac",
+    "setup:aws-iac": "uv venv aws-iac/.venv --python 3.14 && uv pip install --python aws-iac/.venv/Scripts/python.exe pip-system-certs==5.3 awslabs.aws-iac-mcp-server==1.0.27"
+  },
+  "dependencies": {
+    "@angular/cli": "22.3.0",
+    "axe-mcp-server": "1.11.0"
+  }
+}

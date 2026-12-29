@@ -1,0 +1,33 @@
+{
+	"mcpServers": {
+		"angular-cli": {
+			"type": "stdio",
+			"command": "node",
+			"args": ["tools/mcp-servers/node_modules/@angular/cli/bin/ng.js", "mcp"],
+			"tools": ["*"],
+			"env": {
+				"NODE_OPTIONS": "--use-system-ca"
+			}
+		},
+		"axe-mcp-server": {
+			"type": "stdio",
+			"command": "node",
+			"args": ["tools/mcp-servers/node_modules/axe-mcp-server/index.js"],
+			"tools": ["*"],
+			"env": {
+				"NODE_OPTIONS": "--use-system-ca"
+			}
+		},
+		"awslabs.aws-iac-mcp": {
+			"type": "stdio",
+			"command": "tools/mcp-servers/aws-iac/.venv/Scripts/python.exe",
+			"args": ["-W", "ignore", "-m", "awslabs.aws_iac_mcp_server.server"],
+			"tools": ["*"],
+			"env": {
+				"AWS_PROFILE": "${AWS_PROFILE}",
+				"AWS_REGION": "us-east-1",
+				"FASTMCP_LOG_LEVEL": "ERROR"
+			}
+		}
+	}
+}

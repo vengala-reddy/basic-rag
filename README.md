@@ -5,6 +5,15 @@
 | `frontend/` | Angular |
 | `banking-core-service/` | Java 27, Spring Boot 4, PostgreSQL, Redis, Kafka |
 | `serverless-fanout-engine/` | Serverless Framework v4, AWS Lambda (Node.js), API Gateway REST API + JWT Lambda authorizer, EventBridge Scheduler, S3, SQS + DLQ, DynamoDB, SES (LocalStack) |
+| `.github/`, `.mcp.json`, `tools/mcp-servers/` | GitHub Copilot agents, skills and MCP servers for this repo |
+
+## Copilot setup on a new machine
+
+1. Open this folder (not its parent) as the VS Code workspace, so `.github/` and `.mcp.json` are picked up.
+2. Install the MCP servers once: `cd tools/mcp-servers; npm run setup`. They run from these local installs instead of `npx`/`uvx`, which re-download on every start inside the Copilot sandbox and exceed its 60 s startup limit.
+3. Set `AWS_PROFILE` in your environment if you use `awslabs.aws-iac-mcp`. It is a Python server and cannot start inside the Windows Copilot sandbox, so keep it disabled there.
+4. The `Accessibility Expert` agent also uses the `chrome-devtools` MCP server, which comes from VS Code user settings (Settings Sync), not this repo.
+5. Start learning with `/serverless-sb`; progress is kept in [docs/learning-progress.md](docs/learning-progress.md). Third-party skill licenses are in [.github/skills/third-party-licenses](.github/skills/third-party-licenses/THIRD_PARTY_NOTICES.md).
 
 ## Local AWS (LocalStack)
 

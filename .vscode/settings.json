@@ -1,0 +1,8 @@
+{
+    "chat.mcp.access": "all",
+    "chat.mcp.autostart": "onlyNew",
+    "chat.useNestedAgentsMdFiles": true,
+    "chat.experimental.useSkillAdherencePrompt": true,
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "angular.enable-strict-mode-prompt": false
+}
